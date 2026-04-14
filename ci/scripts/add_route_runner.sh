@@ -37,11 +37,12 @@ else
   else
     echo "[DEBUG] добавляем маршрут - gitlab-runner должен работать как сервис в ОС"
     echo "command: sudo /bin/route add -net $CLUSTER_SUBNET gw $RUNNER_GW"
-    ROUTE_CREATE=$(sudo /bin/route add -net $CLUSTER_SUBNET gw $RUNNER_GW)
-    # if [ -z  "${ROUTE_CREATE:-}" ]; then
-    #   echo "[DEBUG] ошибка запуска route add"
-    #   exit 1
-    # fi
+    if [ -f /.dockerenv ]; then
+      echo "[WARNING] Запущено внутри Docker. Пропуск 'route add', так как обычно это запрещено."
+      echo "Маршрутизация должна быть настроена на хосте runner'а или через сетевые настройки GitLab."
+    else
+      ROUTE_CREATE=$(sudo /bin/route add -net $CLUSTER_SUBNET gw $RUNNER_GW || true)
+    fi
     echo "[DEBUG] Печатаем таблицу маршрутов после "
     netstat -rn
   fi

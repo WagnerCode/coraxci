@@ -18,6 +18,7 @@ generate_configs:
     - echo "=== Подготовка директории для конфигов ==="
     - rm -rf ${RUNNER_WORKDIR}
     - mkdir -p ${RUNNER_WORKDIR}
+    - mkdir -p ${DISTRIBS_DIR}
     - echo "✓ Директория создана - ${RUNNER_WORKDIR}"
     - echo ""
     - echo "=== Генерация inventory.ini ==="
@@ -76,5 +77,6 @@ generate_configs:
     name: "corax-configs-${CI_PIPELINE_ID}"
     paths:
       - ${RUNNER_WORKDIR}/
+      - ${DISTRIBS_DIR}/
     expire_in: 1 week
 

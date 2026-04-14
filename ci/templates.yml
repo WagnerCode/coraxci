@@ -5,8 +5,7 @@
 
 # === Общие настройки для всех jobs ===
 .common_job:
-  # tags:
-  #   - shell  # Используем shell runner
+  image: ubuntu:22.04
   retry:
     max: 1
     when:
@@ -15,8 +14,7 @@
 
 # === Комбинированный шаблон для config_generation ===
 .config_generation_template:
-  # tags:
-  #   - shell
+  image: ubuntu:22.04
   retry:
     max: 1
     when:
@@ -24,7 +22,8 @@
       - stuck_or_timeout_failure
   before_script:
     - !reference [default, before_script]
-    - echo "=== Проверка окружения GitLab Runner (shell executor) ==="
+    - echo "=== Проверка окружения GitLab Runner (Docker executor) ==="
+    - apt-get update && apt-get install -y python3 python3-pip openssh-client unzip git jq bash curl cpio rpm2cpio ansible
     - echo "Runner - ${CI_RUNNER_DESCRIPTION}"
     - echo "Project - ${CI_PROJECT_NAME}"
     - echo "Pipeline ID - ${CI_PIPELINE_ID}"
@@ -46,18 +45,15 @@
     - echo "✓ CORAX_NODES - установлен и валиден"
     - echo "✓ Все обязательные переменные установлены"
     - echo ""
-    - echo "=== Проверка наличия архива Corax на runner ==="
-    - echo "Директория - ${DISTRIBS_DIR}"
-    - echo "Архив - ${CORAX_ARCHIVE}"
-    - echo "Полный путь - ${DISTRIBS_DIR}/${CORAX_ARCHIVE}"
-    - echo ""
-    - test -d "${DISTRIBS_DIR}" || (echo "ERROR - Директория ${DISTRIBS_DIR} не существует на runner" && exit 1)
-    - echo "✓ Директория ${DISTRIBS_DIR} существует"
-    - echo ""
-    - echo "--- Содержимое ${DISTRIBS_DIR} ---"
-    - ls -lh ${DISTRIBS_DIR}/ || true
-    - echo ""
-    - test -f "${DISTRIBS_DIR}/${CORAX_ARCHIVE}" || (echo "ERROR - Архив ${CORAX_ARCHIVE} не найден в ${DISTRIBS_DIR}" && exit 1)
+    - echo "=== Проверка наличия архива Corax ==="
+    - |
+      if [ -z "${CORAX_ARCHIVE_URL}" ]; then
+        echo "WARNING - CORAX_ARCHIVE_URL не установлена. Пытаюсь найти локально в ${DISTRIBS_DIR}"
+        test -f "${DISTRIBS_DIR}/${CORAX_ARCHIVE}" || (echo "ERROR - Архив ${CORAX_ARCHIVE} не найден" && exit 1)
+      else
+        echo "Загрузка архива из ${CORAX_ARCHIVE_URL}..."
+        curl -o "${DISTRIBS_DIR}/${CORAX_ARCHIVE}" "${CORAX_ARCHIVE_URL}"
+      fi
     - echo "✓ Архив найден - ${CORAX_ARCHIVE}"
     - du -h ${DISTRIBS_DIR}/${CORAX_ARCHIVE}
     - echo ""
@@ -73,8 +69,7 @@
 
 # === Комбинированный шаблон для node_preparation ===
 .node_preparation_template:
-  # tags:
-  #   - shell
+  image: ubuntu:22.04
   retry:
     max: 1
     when:
@@ -82,7 +77,8 @@
       - stuck_or_timeout_failure
   before_script:
     - !reference [default, before_script]
-    - echo "=== Проверка окружения GitLab Runner (shell executor) ==="
+    - apt-get update && apt-get install -y python3 python3-pip openssh-client bash
+    - echo "=== Проверка окружения GitLab Runner (Docker executor) ==="
     - echo "Runner - ${CI_RUNNER_DESCRIPTION}"
     - echo "Project - ${CI_PROJECT_NAME}"
     - echo "Pipeline ID - ${CI_PIPELINE_ID}"
@@ -103,9 +99,11 @@
     - test -n "$CORAX_NODES" || (echo "ERROR - CORAX_NODES не установлена" && exit 1)
     - echo "✓ CORAX_NODES - установлен и валиден"
     - echo "✓ Все обязательные переменные установлены"
-        - echo "=== Настройка SSH окружения ==="
+    - echo "=== Настройка SSH окружения ==="
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
     - test -n "$SSH_PRIVATE_KEY" || (echo "ERROR - Переменная SSH_PRIVATE_KEY не установлена" && exit 1)
-    - echo "Копирование SSH ключа из $SSH_PRIVATE_KEY в ~/.ssh/id_rsa..."
+    - echo "Копирование SSH ключа из $SSH_PRIVATE_KEY в ~/.ssh/id_rsa_corax..."
     - cp "$SSH_PRIVATE_KEY" ~/.ssh/id_rsa_corax
     - chmod 600 ~/.ssh/id_rsa_corax
     - echo "Проверка формата ключа..."
@@ -115,7 +113,7 @@
     - echo "✓ SSH ключи настроены"
     - echo ""
     - echo "--- Публичный ключ (для проверки) ---"
-    - cat ~/.ssh/id_rsa_corax
+    - cat ~/.ssh/id_rsa_corax.pub
     - echo ""
 
     
