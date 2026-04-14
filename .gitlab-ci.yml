@@ -1,62 +1,51 @@
 # ============================================================================
 # GitLab CI/CD Pipeline для деплоя кластера Corax на ALT Linux 10.2
 # ============================================================================
-#
-# Требуемые переменные GitLab CI/CD (Settings → CI/CD → Variables):
-#   - DEPLOY_NODE_HOST: IP адрес деплой ноды (например: 10.10.11.41)
-#   - SSH_PRIVATE_KEY: Приватный SSH ключ для доступа (type: File)
-#   - CORAX_NODES: JSON массив с описанием нод кластера
-#
-# Пример CORAX_NODES:
-#   [
-#     {
-#       "name": "corax-node1",
-#       "host": "10.10.11.42",
-#       "user": "root",
-#       "roles": ["kafka", "zookeeper"]
-#     },
-#     {
-#       "name": "corax-node2",
-#       "host": "10.10.11.43",
-#       "user": "root",
-#       "roles": ["kafka", "zookeeper", "crxsr", "crxui"]
-#     }
-#   ]
-#
-# Опциональные переменные (имеют значения по умолчанию):
-#   - DEPLOY_NODE_USER: Пользователь деплой ноды (default: root)
-#   - ANSIBLE_USER: Пользователь для ansible (default: user1)
-#   - KAFKA_INSTALL_DIR, KAFKA_DATA_DIR, ZOOKEEPER_DATA_DIR
-#   - CRXUI_PORT, CRXSR_PORT, KFK_VERSION
-#   - DISTRIBS_DIR: Директория с дистрибутивами на runner (default: /distribs)
-#
-# ============================================================================
 
-# Включение модулей конфигурации
-# include:
-#   - local: 'ci/stages.yml'      # Определение stages
-#   - local: 'ci/variables.yml'   # Глобальные переменные
-#   - local: 'ci/templates.yml'   # Переиспользуемые шаблоны
-#   - local: 'ci/jobs/config_generation.yml'  # Job генерации конфигов
-#   - local: 'terraform-ci/jobs/terraform.yml' # Job для Terraform
-#   - local: 'ci/jobs/node_preparation.yml'   # Job подготовки ноды
-#   - local: 'ci/jobs/jam.yml'
+image: ubuntu:22.04
 
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+      when: always
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+    - if: $CI_PIPELINE_SOURCE == "api"
+      when: always
+    - when: never
+
+default:
+  before_script:
+    - echo "⚙️ [Preparation] Установка базовых зависимостей..."
+    - apt-get update && apt-get install -y git ca-certificates curl unzip python3 python3-pip ssh
+    - echo "🔄 [Engine] Подтягиваю файлы ядра из $ENGINE_REPO..."
+    # В Docker-раннере используем локальную директорию внутри проекта
+    - export ENGINE_TEMP_DIR="./engine_temp"
+    - rm -rf $ENGINE_TEMP_DIR
+    - git clone https://gitlab-ci-token:${CI_JOB_TOKEN}@${ENGINE_REPO} $ENGINE_TEMP_DIR
+    - cp -r $ENGINE_TEMP_DIR/ci .
+    - cp -r $ENGINE_TEMP_DIR/terraform-ci .
+    - cp -r $ENGINE_TEMP_DIR/terraform .
+    - cp -r $ENGINE_TEMP_DIR/terraform-sg .
+    - chmod +x ci/scripts/*.sh
+    - echo "✅ [Engine] Среда подготовлена. Файлы на месте."
 
 include:
-  - local: 'ci/stages.yml'                    # Определение stages
-  - local: 'ci/variables.yml'                 # Глобальные переменные
-  - local: 'ci/templates.yml'                 # Переиспользуемые шаблоны
-  - local: 'ci/templates/ssh_functions.yml'   # SSH функции (переиспользуемые)
-  - local: 'ci/jobs/config_generation.yml'    # Job генерации конфигов
-  - local: 'ci/jobs/api_magic_router.yml'     # Job for Magic Router
-  - local: 'ci/jobs/connectivity.yml'         # Job for Connectivity
-  - local: 'terraform-ci/jobs/terraform.yml'  # Job для Terraform
-  #- local: 'ci/jobs/node_preparation.yml'   # Job подготовки ноды
-  - local: 'ci/jobs/deploy_node_init.yml'     # Job инициализации деплой ноды
-# - local: lvm
-  - local: 'ci/jobs/archive_deployment.yml'   # Job развертывания архива
-  - local: 'ci/jobs/cluster_setup.yml'        # Job настройки кластера
-  - local: 'ci/jobs/corax_deployment.yml'     # Job развертывания Corax
-  - local: 'ci/jobs/jam.yml'
-  - local: 'ci/jobs/restart.yml'
+  - project: 'matveykolchuk/coraxci'
+    ref: main
+    file:
+      - 'ci/stages.yml'
+      - 'ci/variables.yml'
+      - 'ci/templates.yml'
+      - 'ci/templates/ssh_functions.yml'
+      - 'ci/jobs/config_generation.yml'
+      - 'ci/jobs/api_magic_router.yml'
+      - 'ci/jobs/connectivity.yml'
+      - 'terraform-ci/jobs/terraform-sg.yml'
+      - 'terraform-ci/jobs/terraform.yml'
+      - 'ci/jobs/deploy_node_init.yml'
+      - 'ci/jobs/archive_deployment.yml'
+      - 'ci/jobs/cluster_setup.yml'
+      - 'ci/jobs/corax_deployment.yml'
+      - 'ci/jobs/jam.yml'
+      - 'ci/jobs/restart.yml'

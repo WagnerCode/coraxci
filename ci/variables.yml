@@ -23,8 +23,11 @@ variables:
 
   # === Пути на GitLab Runner ===
 
-  # Директория с дистрибутивами на runner (shell executor)
-  DISTRIBS_DIR: "/test-distribs"
+  # Директория с дистрибутивами на runner (docker executor)
+  # В Docker-раннере используем путь внутри воркспейса
+  DISTRIBS_DIR: "${CI_PROJECT_DIR}/distribs"
+  # URL для скачивания дистрибутива из хранилища
+  CORAX_DISTRIB_URL: "https://your-gitlab-storage.example.com/api/v4/projects/PROJECT_ID/packages/generic/corax/1.0.0/corax_prepare.zip"
   # Имя архива с подготовленной структурой Corax
   CORAX_ARCHIVE: "corax_prepare.zip"
   # Рабочая директория на runner для распакованной структуры
