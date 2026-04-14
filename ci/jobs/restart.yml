@@ -1,0 +1,17 @@
+restart_vms:
+  stage: restart
+  dependencies:
+    - corax_deployment
+    - jam
+  extends: .node_preparation_template
+
+  variables:
+    CLOUDRU_KEY_ID: $CLOUDRU_KEY_ID
+    CLOUDRU_SECRET: $CLOUDRU_SECRET
+    CLOUDRU_PROJECT_ID: $CLOUDRU_PROJECT_ID
+    GIS_PROJECT_NAME: $GIS_PROJECT_NAME
+    CLUSTER_NUMBER: $CLUSTER_NUMBER
+  script:
+    - pip3 install requests
+    - python3 ci/scripts/restart_vms.py
+  when: manual
